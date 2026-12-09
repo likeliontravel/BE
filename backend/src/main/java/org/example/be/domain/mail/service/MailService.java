@@ -32,6 +32,8 @@ public class MailService {
 	private String mailImageUrl;
 
 	private static final int CODE_EXPIRATION_MINUTES = 5; // 인증 코드 유효시간 (5분)
+	private static final String VERIFIED_KEY_PREFIX = "mail:verified:"; // 회원가입용 인증 완료 플래그 키
+	private static final int VERIFIED_EXPIRATION_MINUTES = 30; // 인증 완료 후 회원가입까지 허용 시간 (30분)
 
 	// 인증 코드 보내는 로직
 	public void sendMail(String email) {
@@ -67,6 +69,22 @@ public class MailService {
 
 		stringRedisTemplate.delete(mailVerifyReqBody.email()); // 인증 성공 시 Redis에서 삭제
 		return true;
+	}
+
+	// 회원가입용 인증 코드 검사. 성공 시 인증 완료 플래그를 남겨 가입 시점에 서버가 확인할 수 있게 한다.
+	// verifyCode는 비밀번호 재설정에서도 쓰이므로 플래그 저장은 이 메서드에서만 한다.
+	public boolean verifySignupCode(MailVerifyReqBody mailVerifyReqBody) {
+		verifyCode(mailVerifyReqBody);
+		stringRedisTemplate.opsForValue()
+			.set(VERIFIED_KEY_PREFIX + mailVerifyReqBody.email(), "true", VERIFIED_EXPIRATION_MINUTES, TimeUnit.MINUTES);
+		return true;
+	}
+
+	// 회원가입 시 인증 완료 플래그를 확인하고 소비한다. delete 결과로 확인과 삭제를 한 번에 처리한다.
+	public void consumeVerified(String email) {
+		if (!Boolean.TRUE.equals(stringRedisTemplate.delete(VERIFIED_KEY_PREFIX + email))) {
+			throw new BusinessException(ErrorCode.MAIL_NOT_VERIFIED, "인증되지 않은 이메일 가입 시도 - email: " + email);
+		}
 	}
 
 	// 인증 코드 만드는 로직
