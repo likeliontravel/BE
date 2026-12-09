@@ -45,7 +45,7 @@ public class MailController {
 
 		try {
 
-			boolean isVerified = mailService.verifyCode(reqBody);
+			boolean isVerified = mailService.verifySignupCode(reqBody);
 
 			if (isVerified) {
 
