@@ -12,6 +12,7 @@ import org.example.be.domain.group.announcement.repository.GroupAnnouncementRepo
 import org.example.be.domain.group.entity.Group;
 import org.example.be.domain.group.invitation.repository.GroupInvitationRepository;
 import org.example.be.domain.group.repository.GroupRepository;
+import org.example.be.domain.mail.service.MailService;
 import org.example.be.domain.member.dto.request.MemberJoinReqBody;
 import org.example.be.domain.member.dto.request.PasswordUpdateReqBody;
 import org.example.be.domain.member.dto.response.MemberProfileResBody;
@@ -47,11 +48,14 @@ public class MemberService {
 	private final ScheduleRepository scheduleRepository;
 	private final NotificationCleanupService notificationCleanupService;
 	private final SseEmitterRepository sseEmitterRepository;
+	private final MailService mailService;
 
 	public Member join(MemberJoinReqBody reqBody) {
 		if (memberRepository.existsByEmail(reqBody.email())) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이미 가입된 이메일입니다.");
 		}
+		// 메일 인증을 마치지 않은 이메일은 가입 불가 (프론트 우회 차단)
+		mailService.consumeVerified(reqBody.email());
 		String password = passwordEncoder.encode(reqBody.password());
 		Member member = Member.createForJoin(reqBody.email(), reqBody.name(), password);
 		return memberRepository.save(member);
